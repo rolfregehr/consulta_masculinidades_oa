@@ -40,6 +40,8 @@ figure/
 *.swp
 *.swo
 *~
+data/
+logs/
 
 # ---- Arquivos do sistema operacional ----
 .DS_Store
