@@ -1,0 +1,134 @@
+GUIA DO PROJETO: COLETA OPENALEX + ATUALIZACAO INCREMENTAL EM PARQUET
+
+1) Objetivo
+- Consultar artigos na API OpenAlex com termos de busca.
+- Filtrar por intervalo de anos dinamico (ano_inicio e ano_fim).
+- Salvar resultados em arquivo Parquet de forma incremental (sem duplicar id_openalex).
+- Executar automaticamente 1 vez por semana com systemd timer.
+
+2) Arquivos principais
+- consulta_oa.r
+  Script principal de coleta, transformação e persistencia em Parquet.
+
+- data/openalex_works.parquet
+  Base consolidada incremental (resultado acumulado das execucoes).
+
+- run_openalex.sh
+  Script de execucao operacional (chama Rscript, grava log e usa lock).
+
+- install_timer.sh
+  Instalador local do agendamento semanal (copia service/timer e habilita).
+
+- systemd/openalex.service
+  Unidade systemd que executa o script run_openalex.sh.
+
+- systemd/openalex.timer
+  Agenda semanal da execucao (segunda-feira, 07:00).
+
+- .Renviron
+  Variaveis de ambiente usadas pelo script (OPENALEX_KEY e OPENALEX_EMAIL).
+
+3) Passo a passo do codigo (consulta_oa.r)
+
+3.1) Carga de configuracao
+- Le .Renviron local com carregar_renviron_local().
+- Valida OPENALEX_KEY; OPENALEX_EMAIL e opcional.
+
+3.2) Montagem da consulta
+- Funcao principal: consultar_openalex(...).
+- Parametros relevantes:
+  - termos: lista de termos de busca.
+  - ano_inicio e ano_fim: intervalo de publicacao.
+  - max_resultados: limite total (padrao Inf).
+  - por_pagina: quantidade por requisicao (maximo 200).
+  - salvar_parquet: liga/desliga persistencia.
+  - caminho_parquet: destino do arquivo Parquet.
+
+3.3) Paginacao
+- Consulta endpoint /works da OpenAlex.
+- Tenta paginar por cursor primeiro.
+- Se cursor nao evoluir, aplica fallback para paginacao por page.
+- Continua ate esgotar resultados ou atingir max_resultados.
+
+3.4) Transformacao dos campos
+- Converte cada work em uma linha tabular com:
+  - id_openalex, doi, journal, autores, titulo, ano_publicacao
+  - instituicao_autores, descritores, palavras_chave, resumo
+  - ano_inicio_consulta, ano_fim_consulta
+
+3.5) Persistencia incremental em Parquet
+- Funcao: salvar_incremental_parquet(tabela, caminho_parquet).
+- Fluxo:
+  1. Adiciona updated_at na carga nova.
+  2. Se existir parquet anterior, le o arquivo atual.
+  3. Alinha colunas entre base antiga e base nova.
+  4. Faz append (rbind) antigo + novo.
+  5. Remove ids invalidos.
+  6. Ordena por id_openalex e updated_at desc.
+  7. Remove duplicados mantendo a versao mais recente por id_openalex.
+  8. Regrava o parquet consolidado.
+
+4) Esquema de atualizacao (incremental)
+- Chave de deduplicacao: id_openalex.
+- Politica de update: "ultimo registro vence" (maior updated_at).
+- Resultado: nao cresce com duplicatas do mesmo artigo entre execucoes.
+- Novos artigos entram normalmente; artigos antigos sao atualizados quando retornam na coleta.
+
+5) Pastas e diretorios envolvidos
+- /home/rolf/proj/artigos/
+  Raiz do projeto.
+
+- /home/rolf/proj/artigos/data/
+  Guarda o parquet consolidado (openalex_works.parquet).
+
+- /home/rolf/proj/artigos/logs/
+  Criada em tempo de execucao; recebe logs em logs/openalex.log.
+
+- /home/rolf/proj/artigos/systemd/
+  Templates versionados do service/timer.
+
+- ~/.config/systemd/user/
+  Destino real da instalacao do timer no usuario local.
+  Arquivos instalados:
+  - openalex.service
+  - openalex.timer
+
+6) Fluxo operacional semanal
+- O timer openalex.timer dispara o service no horario definido.
+- O service executa run_openalex.sh.
+- run_openalex.sh:
+  - entra na raiz do projeto;
+  - garante pasta logs;
+  - usa flock para evitar duas execucoes simultaneas;
+  - chama Rscript consulta_oa.r;
+  - grava stdout/stderr em logs/openalex.log.
+
+7) Comandos uteis
+- Execucao manual:
+  Rscript consulta_oa.r
+
+- Reinstalar/atualizar timer:
+  ./install_timer.sh
+
+- Ver timers:
+  systemctl --user list-timers | rg openalex
+
+- Ver log do arquivo:
+  tail -f logs/openalex.log
+
+- Ver log pelo systemd:
+  journalctl --user -u openalex.service -n 100 --no-pager
+
+8) Requisitos
+- R com pacotes:
+  - jsonlite
+  - lubridate
+  - arrow
+- Credenciais da API no .Renviron:
+  - OPENALEX_KEY=...
+  - OPENALEX_EMAIL=... (recomendado)
+
+9) Observacoes
+- O arquivo sql/openalex_schema.sql ficou legado do desenho anterior com PostgreSQL.
+- O fluxo atual nao depende de PostgreSQL.
+

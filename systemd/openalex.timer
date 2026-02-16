@@ -1,0 +1,10 @@
+[Unit]
+Description=Timer semanal OpenAlex
+
+[Timer]
+OnCalendar=Mon 07:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+

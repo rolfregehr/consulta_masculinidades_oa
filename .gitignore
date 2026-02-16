@@ -1,0 +1,50 @@
+# ---- Arquivos de sessão do R / RStudio ----
+.Rproj.user/
+.Rhistory
+.Rapp.history
+.RData
+.RDataTmp
+.Ruserdata
+
+# ---- Ambiente / segredos ----
+.Renviron
+.Renviron.site
+.Rprofile
+
+# ---- Gerenciamento de dependências ----
+renv/library/
+renv/staging/
+renv/python/
+
+# ---- Artefatos de build / check de pacote ----
+*.Rcheck/
+*.tar.gz
+*.tgz
+*.zip
+
+# ---- Intermediários de documentação / vignettes / relatórios ----
+*.utf8.md
+*.knit.md
+*.md~
+*.html~
+cache/
+figure/
+*_cache/
+*_files/
+.quarto/
+
+# ---- Logs e arquivos temporários ----
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# ---- Arquivos do sistema operacional ----
+.DS_Store
+Thumbs.db
+
+# ---- Editor / ferramentas ----
+.vscode/
+.idea/

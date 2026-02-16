@@ -1,0 +1,8 @@
+[Unit]
+Description=Consulta OpenAlex semanal
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/rolf/proj/artigos
+ExecStart=/home/rolf/proj/artigos/run_openalex.sh
+
